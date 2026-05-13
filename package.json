@@ -1,0 +1,19 @@
+{
+  "name": "fintech-platform",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*", "infra"],
+  "scripts": {
+    "dev":            "concurrently -n next,api -c blue,green \"npm run dev -w apps/next\" \"npm run dev -w apps/api\"",
+    "build":          "npm run build -w packages/database && npm run build -w apps/next && npm run build -w apps/api && npm run build -w infra",
+    "db:generate":    "npm run generate -w packages/database",
+    "db:migrate":     "npm run migrate  -w packages/database",
+    "db:studio":      "npm run studio   -w packages/database",
+    "infra:synth":    "npm run synth    -w infra",
+    "infra:deploy":   "npm run deploy   -w infra",
+    "infra:bootstrap":"npm run bootstrap -w infra"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0",
+    "typescript":   "^5.0.0"
+  }
+}

@@ -1,0 +1,61 @@
+name: CI / CD
+on:
+  push:        { branches: [main] }
+  pull_request: { branches: [main] }
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: npm }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region:            ${{ env.AWS_REGION }}
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Prisma migrate
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: CDK deploy
+        run: npm run infra:deploy
+        env:
+          PROJECT_NAME:  ${{ secrets.PROJECT_NAME }}
+          ENVIRONMENT:   prod
+          DOMAIN_NAME:   ${{ secrets.DOMAIN_NAME }}
+          NEXT_IMAGE_TAG: ${{ github.sha }}
+          API_IMAGE_TAG:  ${{ github.sha }}
+
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Next.js
+        run: |
+          docker build -f apps/next/Dockerfile -t ${{ steps.ecr.outputs.registry }}/${{ secrets.PROJECT_NAME }}-prod/next:${{ github.sha }} .
+          docker push ${{ steps.ecr.outputs.registry }}/${{ secrets.PROJECT_NAME }}-prod/next:${{ github.sha }}
+
+      - name: Build and push NestJS
+        run: |
+          docker build -f apps/api/Dockerfile -t ${{ steps.ecr.outputs.registry }}/${{ secrets.PROJECT_NAME }}-prod/api:${{ github.sha }} .
+          docker push ${{ steps.ecr.outputs.registry }}/${{ secrets.PROJECT_NAME }}-prod/api:${{ github.sha }}
+
+      - name: Force ECS redeploy
+        run: |
+          aws ecs update-service --cluster ${{ secrets.PROJECT_NAME }}-prod --service ${{ secrets.PROJECT_NAME }}-prod-NextService --force-new-deployment
+          aws ecs update-service --cluster ${{ secrets.PROJECT_NAME }}-prod --service ${{ secrets.PROJECT_NAME }}-prod-ApiService  --force-new-deployment

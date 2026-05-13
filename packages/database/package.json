@@ -1,0 +1,14 @@
+{
+  "name": "@fintech/database",
+  "version": "0.0.1",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build":    "tsc",
+    "generate": "prisma generate",
+    "migrate":  "prisma migrate deploy",
+    "studio":   "prisma studio"
+  },
+  "dependencies": { "@prisma/client": "^5.0.0" },
+  "devDependencies": { "prisma": "^5.0.0", "typescript": "^5.0.0" }
+}
